@@ -1,98 +1,128 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Boonese Gaming Backend (`boonese-gamestore`)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend layanan marketplace key game digital yang dibangun menggunakan **NestJS** dan **SQLite**, dilengkapi dengan unit/integration testing (**Jest + Supertest**), load testing (**Grafana k6**), telemetry metrics (**Prometheus + `prom-client`**), dan monitoring dashboard (**Grafana**).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Teknologi
 
-## Description
+- **Framework**: NestJS 11 (`@nestjs/core`, `@nestjs/platform-express`)
+- **Database**: SQLite (`sqlite3`)
+- **Testing**: Jest + Supertest
+- **Load Testing**: Grafana k6 ([`test-load.js`](./test-load.js))
+- **Metrics & Monitoring**: `prom-client`, Prometheus ([`prometheus.yml`](./prometheus.yml)), Grafana ([`boonese-gaming-dashboard.json`](./boonese-gaming-dashboard.json))
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Struktur Proyek
 
-## Project setup
-
-```bash
-$ npm install
+```text
+boonese-gamestore/
+├── src/
+│   ├── app.module.ts
+│   ├── main.ts
+│   ├── database/                    # Koneksi SQLite, inisialisasi tabel & seed data
+│   ├── users/                       # Modul profil & validasi role user
+│   ├── games/
+│   │   ├── games.spec.ts            # Test skenario Not Found Game
+│   │   └── ...
+│   ├── game-key/                    # Manajemen stok & status key game
+│   ├── transactions/
+│   │   ├── transactions.spec.ts     # Test skenario Purchase & Out of Stock
+│   │   └── ...
+│   └── metrics/                     # Endpoint GET /metrics (prom-client)
+├── test-load.js                     # Script load testing k6
+├── prometheus.yml                   # Konfigurasi scrape Prometheus
+├── boonese-gaming-dashboard.json    # Export dashboard Grafana
+└── package.json
 ```
 
-## Compile and run the project
+## Setup & Menjalankan Aplikasi
+
+1. Install dependencies:
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
 ```
 
-## Run tests
+2. Jalankan server backend (default di `http://localhost:3030`, bisa diubah lewat environment variable `PORT`):
 
 ```bash
-# unit tests
-$ npm run test
+# development (watch mode)
+npm run start:dev
 
-# e2e tests
-$ npm run test:e2e
+# standard
+npm run start
 
-# test coverage
-$ npm run test:cov
+# production
+npm run build
+npm run start:prod
 ```
 
-## Deployment
+Saat pertama kali dijalankan, aplikasi otomatis membuat file `boonese-gamestore.sqlite` di working directory, menginisialisasi tabel (`users`, `games`, `game_keys`, `transactions`), dan mengisi data awal:
+- **3 users**: `id: 1` (`ADMIN`), `id: 2` (`USER`), `id: 3` (`USER`)
+- **10 games**: masing-masing memiliki 3 game key berstatus `AVAILABLE`
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Daftar Endpoint
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/` | Health / hello endpoint |
+| `GET` | `/games` | Katalog semua game beserta `availableStock` |
+| `GET` | `/games/:id` | Detail game berdasarkan ID (`404` jika tidak ditemukan) |
+| `POST` | `/games` | Tambah game baru (khusus `ADMIN`, sertakan `requestUserId`) |
+| `PUT` | `/games/:id` | Update data game (khusus `ADMIN`, sertakan `requestUserId`) |
+| `DELETE` | `/games/:id` | Hapus game tanpa transaksi/sold key (khusus `ADMIN`, `requestUserId` di body/query) |
+| `POST` | `/game-key` | Tambah game key baru (khusus `ADMIN`, `requestUserId`, `gameId`, `keyCode`) |
+| `POST` | `/transactions/purchase` | Beli game key, body `{ userId, gameId }` |
+| `GET` | `/transactions/user/:userId` | Riwayat transaksi user |
+| `GET` | `/users/:id` | Profil user |
+| `GET` | `/metrics` | Raw metrics format Prometheus |
+
+## Unit Testing (Jest)
+
+Test dijalankan dengan `npm test` (mengisolasi database di temporary directory dengan me-mock `process.cwd()`):
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm test
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Cakupan test saat ini (2 test suites, 6 tests):
+- [`src/games/games.spec.ts`](./src/games/games.spec.ts) — `Games - Not Found Game` (`GET /games/:id` 404, `gamesService.findOne` throws `NotFoundException`, `POST /transactions/purchase` game tidak ditemukan).
+- [`src/transactions/transactions.spec.ts`](./src/transactions/transactions.spec.ts) — `Successful Purchase Workflow` (pembelian sukses, key berubah `SOLD`, transaksi tersimpan, stok berkurang) & `Out of Stock Validation` (`400` saat key habis dan tidak membuat transaksi baru).
 
-## Resources
+Untuk melihat coverage:
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+npm run test:cov
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Load Testing (Grafana k6)
 
-## Support
+Pastikan aplikasi backend sedang berjalan di `http://localhost:3030`, lalu jalankan:
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+```bash
+k6 run test-load.js
+```
 
-## Stay in touch
+Konfigurasi di [`test-load.js`](./test-load.js):
+- **Stages**: ramp-up `15s` ke `50` VUs → steady `30s` pada `50` VUs → ramp-down `15s` ke `0` VUs.
+- **Thresholds**: `http_req_duration` `p(95)<250` dan `http_req_failed` `rate<0.02`.
+- **Scenario**: `GET /games` dengan validasi status `200`, katalog tidak kosong, dan jeda `sleep(0.5)`.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## Telemetry & Monitoring (Prometheus & Grafana)
 
-## License
+### 1. Prometheus
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Aplikasi mengekspos default process/Node.js metrics melalui [`MetricsService`](./src/metrics/metrics.service.ts) dengan label default `app="boonese-gamestore"` pada endpoint `GET /metrics`.
+
+Jalankan Prometheus dengan konfigurasi [`prometheus.yml`](./prometheus.yml) (scrape interval `5s`, job `boonese-gamestore`, target `localhost:3030`):
+
+```bash
+prometheus --config.file=prometheus.yml
+```
+
+### 2. Grafana Dashboard
+
+1. Jalankan Grafana dan tambahkan data source **Prometheus** yang mengarah ke server Prometheus (misalnya `http://localhost:9090`).
+2. Import file [`boonese-gaming-dashboard.json`](./boonese-gaming-dashboard.json) melalui menu **Dashboards → New → Import**.
+3. Dashboard menampilkan 3 panel (auto-refresh `5s`):
+   - **Memory Usage** (*Gauge*): `process_resident_memory_bytes{job="boonese-gamestore"} / 1024 / 1024`
+   - **Process Uptime** (*Stat*): `time() - process_start_time_seconds{job="boonese-gamestore"}` (days, hours, minutes, seconds)
+   - **System CPU Usage** (*Time series*): `rate(process_cpu_seconds_total{job="boonese-gamestore"}[1m]) * 100`
